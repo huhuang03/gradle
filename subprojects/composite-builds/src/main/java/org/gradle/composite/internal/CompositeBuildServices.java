@@ -16,7 +16,6 @@
 
 package org.gradle.composite.internal;
 
-import org.gradle.api.GradleException;
 import org.gradle.api.capabilities.Capability;
 import org.gradle.api.internal.SettingsInternal;
 import org.gradle.api.internal.artifacts.dsl.CapabilityNotationParserFactory;
@@ -121,18 +120,13 @@ public class CompositeBuildServices extends AbstractGradleModuleServices {
             }
 
             @Override
-            public void settingsScriptFailed(SettingsInternal settingsScript, GradleException e) {
+            public void settingsScriptFailed(SettingsInternal settingsScript, Exception e) {
                 // No-op in non-resilient model building
             }
 
             @Override
             public Map<SettingsInternal, Failure> getBrokenSettings() {
                 throw new UnsupportedOperationException("getBrokenSettings() should not be called in non-resilient model building");
-            }
-
-            @Override
-            public boolean isHandled(GradleException e) {
-                return false;
             }
         }
     }

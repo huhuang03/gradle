@@ -16,7 +16,6 @@
 
 package org.gradle.internal.composite;
 
-import org.gradle.api.GradleException;
 import org.gradle.api.internal.SettingsInternal;
 import org.gradle.internal.build.BuildState;
 import org.gradle.internal.problems.failure.Failure;
@@ -33,9 +32,7 @@ public interface BuildIncludeListener {
 
     Map<BuildState, Failure> getBrokenBuilds();
 
-    void settingsScriptFailed(SettingsInternal settingsScript, GradleException e);
+    void settingsScriptFailed(SettingsInternal settingsScript, Exception e);
 
     Map<SettingsInternal, Failure> getBrokenSettings();
-
-    boolean isHandled(GradleException e);
 }

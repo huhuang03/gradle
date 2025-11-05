@@ -19,11 +19,11 @@ package org.gradle.testkit.runner.internal;
 import com.google.common.io.FileBackedOutputStream;
 import org.apache.commons.io.output.TeeOutputStream;
 import org.gradle.internal.SystemProperties;
-import org.gradle.internal.deprecation.DeprecationLogger;
 import org.gradle.testkit.runner.BuildTask;
 import org.gradle.testkit.runner.InvalidRunnerConfigurationException;
 import org.gradle.testkit.runner.TaskOutcome;
 import org.gradle.testkit.runner.UnsupportedFeatureException;
+import org.gradle.testkit.runner.internal.feature.BuildResultOutputFeatureCheck;
 import org.gradle.testkit.runner.internal.feature.TestKitFeature;
 import org.gradle.testkit.runner.internal.io.NoCloseOutputStream;
 import org.gradle.testkit.runner.internal.io.SynchronizedOutputStream;
@@ -191,13 +191,8 @@ public class ToolingApiGradleExecutor implements GradleExecutor {
     }
 
     private static void checkDeprecationWarning(GradleVersion targetGradleVersion) {
-        if (targetGradleVersion.compareTo(MINIMUM_SUPPORTED_GRADLE_VERSION) < 0) {
-            DeprecationLogger.deprecate(String.format("The version of Gradle you are using (%s) is deprecated with TestKit. TestKit will only support the last 5 major versions in future.",
-                    targetGradleVersion.getVersion()))
-                .willBecomeAnErrorInGradle10()
-                .withUserManual("third_party_integration", "sec:embedding_compatibility")
-                .nagUser();
-        }
+        BuildResultOutputFeatureCheck.checkDeprecationWarning(targetGradleVersion,
+            version -> String.format("The version of Gradle you are using (%s) is deprecated with TestKit.", version));
     }
 
     private GradleVersion determineTargetGradleVersion(ProjectConnection connection) {

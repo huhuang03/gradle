@@ -85,7 +85,9 @@ abstract class MavenPluginPublishPlugin implements Plugin<Project> {
         }
     }
 
+    // please look at this!!
     private void createMavenMarkerPublication(PluginDeclaration declaration, final MavenPublication coordinates, PublicationContainer publications) {
+        // the id
         String pluginId = declaration.getId();
         MavenPublicationInternal publication = (MavenPublicationInternal) publications.create(declaration.getName() + "PluginMarkerMaven", MavenPublication.class);
         publication.setAlias(true);

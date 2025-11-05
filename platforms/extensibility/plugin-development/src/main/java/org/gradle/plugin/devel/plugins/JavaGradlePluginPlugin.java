@@ -78,6 +78,8 @@ import java.util.concurrent.Callable;
 import static org.gradle.api.internal.lambdas.SerializableLambdas.spec;
 
 /**
+ * How to debug/test you?
+ *
  * A plugin for building java gradle plugins. Automatically generates plugin descriptors. Emits warnings for common error conditions. <p> Provides a direct integration with TestKit by declaring the
  * {@code gradleTestKit()} dependency for the test compile configuration and a dependency on the plugin classpath manifest generation task for the test runtime configuration. Default conventions can
  * be customized with the help of {@link GradlePluginDevelopmentExtension}.
@@ -145,8 +147,10 @@ public abstract class JavaGradlePluginPlugin implements Plugin<Project> {
 
     @Override
     public void apply(Project project) {
+        // apply java-library plugin
         project.getPluginManager().apply(JavaLibraryPlugin.class);
         GradlePluginDevelopmentExtension extension = createExtension(project);
+        // let project depends on gradleApi
         applyDependencies(project);
         configureJarTask(project, extension);
         configureTestKit(project, extension);
@@ -158,6 +162,7 @@ public abstract class JavaGradlePluginPlugin implements Plugin<Project> {
         configureDependencyGradlePluginsResolution(project);
     }
 
+    // what's this doing??
     private void registerPlugins(Project project, GradlePluginDevelopmentExtension extension) {
         ProjectInternal projectInternal = (ProjectInternal) project;
         ProjectPublicationRegistry registry = projectInternal.getServices().get(ProjectPublicationRegistry.class);
@@ -192,6 +197,7 @@ public abstract class JavaGradlePluginPlugin implements Plugin<Project> {
     private GradlePluginDevelopmentExtension createExtension(Project project) {
         SourceSet defaultPluginSourceSet = JavaPluginHelper.getJavaComponent(project).getMainFeature().getSourceSet();
         SourceSet defaultTestSourceSet = JavaPluginHelper.getDefaultTestSuite(project).getSources();
+        // ok, created a extension
         return project.getExtensions().create(EXTENSION_NAME, GradlePluginDevelopmentExtension.class, project, defaultPluginSourceSet, defaultTestSourceSet);
     }
 

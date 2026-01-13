@@ -15,6 +15,7 @@
  */
 package org.gradle.integtests.fixtures
 
+import org.gradle.api.Action
 import org.gradle.api.internal.tasks.testing.report.generic.GenericHtmlTestExecutionResult
 import org.gradle.api.internal.tasks.testing.report.generic.GenericTestExecutionResult.TestFramework
 import org.gradle.api.internal.tasks.testing.report.generic.TestPathExecutionResult
@@ -57,6 +58,16 @@ class HtmlTestExecutionResult implements TestExecutionResult {
             .toSet()
     }
 
+    /**
+     * Assert that the elements returned by the CSS query are what would be expected.
+     *
+     * Assertions are performed in the given action.
+     */
+    TestExecutionResult assertHtml(String cssQuery, Action<Collection<?>> action) {
+        delegate.assertHtml(cssQuery, action)
+        return this
+    }
+
     TestExecutionResult assertTestClassesExecuted(String... testClasses) {
         assertThat(executedTestClasses, equalTo(testClasses.toList().toSet()))
         return this
@@ -80,7 +91,7 @@ class HtmlTestExecutionResult implements TestExecutionResult {
     }
 
     TestClassExecutionResult testClassStartsWith(String testClass) {
-        def testClassDelegate = delegate.executedTestPaths.find { isTestClass(it) && it.segment(1).startsWith(SafeFileLocationUtils.toSafeFileName(testClass)) }
+        def testClassDelegate = delegate.executedTestPaths.find { isTestClass(it) && it.segment(1).startsWith(SafeFileLocationUtils.toSafeFileName(testClass, false)) }
         assert testClassDelegate, "No HTML file found for test class starting with '${testClass}'"
         return this.testClass(testClassDelegate.name)
     }

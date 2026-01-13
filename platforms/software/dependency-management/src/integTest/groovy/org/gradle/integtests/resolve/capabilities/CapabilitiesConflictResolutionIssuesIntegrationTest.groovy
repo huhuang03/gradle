@@ -18,6 +18,7 @@ package org.gradle.integtests.resolve.capabilities
 
 import org.gradle.api.JavaVersion
 import org.gradle.integtests.fixtures.AbstractIntegrationSpec
+import org.gradle.integtests.fixtures.UnsupportedWithConfigurationCache
 import org.gradle.integtests.fixtures.resolve.ResolveTestFixture
 import spock.lang.Issue
 
@@ -112,7 +113,6 @@ class CapabilitiesConflictResolutionIssuesIntegrationTest extends AbstractIntegr
             resolve.expectGraph {
                 root(":", ":test:") {
                     edge("org.hamcrest:hamcrest-core:2.2", "org.hamcrest:hamcrest:2.2") {
-                        notRequested()
                         byConflictResolution('Explicit selection of org.hamcrest:hamcrest:2.2 variant runtime')
                     }
                 }
@@ -164,7 +164,6 @@ class CapabilitiesConflictResolutionIssuesIntegrationTest extends AbstractIntegr
             resolve.expectGraph {
                 root(":", ":test:") {
                     edge("org:parent:2.2", "org:child:2.2") {
-                        notRequested()
                         byConflictResolution('Explicit selection of org:child:2.2 variant runtime')
                     }
                 }
@@ -226,7 +225,6 @@ class CapabilitiesConflictResolutionIssuesIntegrationTest extends AbstractIntegr
             resolve.expectGraph {
                 root(":", ":test:") {
                     edge("org:A:1.0", "org:B:1.0") {
-                        notRequested()
                         byConflictResolution("Explicit selection of org:B:1.0 variant runtime")
                     }
                     module("org:x:1.0") {
@@ -852,6 +850,147 @@ class CapabilitiesConflictResolutionIssuesIntegrationTest extends AbstractIntegr
                 }
                 edge('commons-logging:commons-logging:1.1.3', 'org.slf4j:jcl-over-slf4j:1.7.32')
                 module("org.apache.httpcomponents:httpclient:4.5.14")
+            }
+        }
+    }
+
+    @Issue("https://github.com/gradle/gradle/issues/35625")
+    def "can use manual alignment and capability conflict detection together"() {
+        mavenRepo.module("org.slf4j", "slf4j-simple", "1.7.36").publish()
+
+        mavenRepo.module("org.slf4j", "slf4j-simple", "1.7.27")
+            .dependsOn(mavenRepo.module("org.slf4j", "slf4j-api", "1.7.27").publish())
+            .publish()
+
+        mavenRepo.module("org.apache.logging.log4j", "log4j-slf4j2-impl", "2.20.0")
+            .dependsOn(mavenRepo.module("org.slf4j", "slf4j-api", "1.7.36").publish())
+            .publish()
+
+        given:
+        buildFile << """
+            ${common}
+
+            dependencies {
+                implementation("org.slf4j:slf4j-simple:1.7.27")
+                implementation("org.apache.logging.log4j:log4j-slf4j2-impl:2.20.0")
+            }
+
+            def modules = ["org.slf4j:slf4j-api", "org.slf4j:slf4j-simple"]
+            modules.each {
+                dependencies.components.withModule(it) {
+                    def version = id.version
+                    allVariants {
+                        withDependencyConstraints {
+                            modules.each {
+                                add(it + ":" + version)
+                            }
+                        }
+                    }
+                }
+            }
+        """
+
+        capability("org.gradlex", "slf4j-impl") {
+            forModule("org.slf4j:slf4j-simple")
+            forModule("org.apache.logging.log4j:log4j-slf4j2-impl")
+        }
+
+        when:
+        fails(':checkDeps')
+
+        then:
+        failure.assertHasCause("Module 'org.slf4j:slf4j-simple' has been rejected")
+        failure.assertHasCause("Module 'org.apache.logging.log4j:log4j-slf4j2-impl' has been rejected")
+    }
+
+    @UnsupportedWithConfigurationCache(because = "Uses allDependencies")
+    @Issue("https://github.com/gradle/gradle/pull/26016#issuecomment-1795491970")
+    def "conflict between two nodes in the same component does not cause edge without target node"() {
+        settingsFile << """
+            include("producer")
+        """
+        file("producer/build.gradle") << """
+            configurations {
+                consumable("one") {
+                    outgoing {
+                        capability("o:n:e")
+                    }
+                    attributes {
+                        attribute(Usage.USAGE_ATTRIBUTE, named(Usage.class, "foo"))
+                    }
+                }
+                consumable("one-preferred") {
+                    outgoing {
+                        capability("o:n:e")
+                        capability("g:one-preferred:v")
+                    }
+                    attributes {
+                        attribute(Usage.USAGE_ATTRIBUTE, named(Usage.class, "foo"))
+                    }
+                }
+            }
+        """
+        buildFile << """
+            configurations {
+                dependencyScope("implementation")
+                resolvable("runtimeClasspath") {
+                    extendsFrom(implementation)
+                    attributes {
+                        attribute(Usage.USAGE_ATTRIBUTE, named(Usage.class, "foo"))
+                    }
+                }
+            }
+
+            configurations.runtimeClasspath {
+                resolutionStrategy.capabilitiesResolution.all { details ->
+                    def selection =
+                        details.candidates.find { it.variantName.endsWith("preferred") }
+                    assert selection != null
+                    details.select(selection)
+                }
+            }
+
+            dependencies {
+                implementation(project(":producer")) {
+                    capabilities {
+                        requireCapability('o:n:e')
+                    }
+                }
+                implementation(project(":producer")) {
+                    capabilities {
+                        requireCapability("o:n:e")
+                        requireCapability("g:one-preferred:v")
+                    }
+                }
+            }
+
+            ${resolve.configureProject("runtimeClasspath")}
+
+            tasks.register("noNullVariants") {
+                def result = configurations.runtimeClasspath.incoming.resolutionResult
+                doLast {
+                    result.allDependencies {
+                        assert it.selectedVariant != null
+                    }
+                }
+            }
+        """
+
+        when:
+        succeeds(":checkDeps", ":noNullVariants")
+
+        then:
+        resolve.expectGraph {
+            root(":", ":test:") {
+                project(":producer", "test:producer:") {
+                    variant('one-preferred', ['org.gradle.usage': 'foo'])
+                    byConflictResolution("Explicit selection of project :producer variant one-preferred")
+                    noArtifacts()
+                }
+                project(":producer", "test:producer:") {
+                    variant('one-preferred', ['org.gradle.usage': 'foo'])
+                    noArtifacts()
+                }
             }
         }
     }

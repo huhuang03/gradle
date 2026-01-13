@@ -14,6 +14,7 @@ import common.toCapitalized
 import configurations.BuildDistributions
 import configurations.BuildLogicTest
 import configurations.CheckLinks
+import configurations.CheckRemoteProjectRef
 import configurations.CheckTeamCityKotlinDSL
 import configurations.CompileAll
 import configurations.DocsTestType
@@ -142,8 +143,9 @@ data class CIBuildModel(
                         SpecificBuild.Gradleception,
                         SpecificBuild.CheckLinks,
                         SpecificBuild.CheckTeamCityKotlinDSL,
+                        SpecificBuild.CheckRemoteProjectRef,
                         SpecificBuild.SmokeTestsMaxJavaVersion,
-                        SpecificBuild.ConfigCacheSantaTrackerSmokeTests,
+                        SpecificBuild.ConfigCacheAndroidProjectSmokeTests,
                         SpecificBuild.GradleBuildSmokeTests,
                         SpecificBuild.ConfigCacheSmokeTestsMaxJavaVersion,
                         SpecificBuild.ConfigCacheSmokeTestsMinJavaVersion,
@@ -216,7 +218,7 @@ data class CIBuildModel(
                 specificBuilds =
                     listOf(
                         SpecificBuild.TestPerformanceTest,
-                        SpecificBuild.SantaTrackerSmokeTests,
+                        SpecificBuild.AndroidProjectSmokeTests,
                     ),
                 functionalTests =
                     listOf(
@@ -541,7 +543,7 @@ enum class TestType(
     ALL_VERSIONS_INTEG_MULTI_VERSION(false, true, false),
     PARALLEL(false, true, false),
 
-    NO_DAEMON(false, true, false, 360),
+    NO_DAEMON(false, true, false, 470),
     CONFIG_CACHE(false, true, false),
     ISOLATED_PROJECTS(false, true, false),
     SOAK(false, false, false),
@@ -654,6 +656,13 @@ enum class SpecificBuild {
             flakyTestStrategy: FlakyTestStrategy,
         ): OsAwareBaseGradleBuildType = CheckTeamCityKotlinDSL(model, stage)
     },
+    CheckRemoteProjectRef {
+        override fun create(
+            model: CIBuildModel,
+            stage: Stage,
+            flakyTestStrategy: FlakyTestStrategy,
+        ): OsAwareBaseGradleBuildType = CheckRemoteProjectRef(model, stage)
+    },
     TestPerformanceTest {
         override fun create(
             model: CIBuildModel,
@@ -677,15 +686,15 @@ enum class SpecificBuild {
         ): OsAwareBaseGradleBuildType =
             SmokeTests(model, stage, JvmCategory.MAX_LTS_VERSION, name, splitNumber = 4, flakyTestStrategy = flakyTestStrategy)
     },
-    SantaTrackerSmokeTests {
+    AndroidProjectSmokeTests {
         override fun create(
             model: CIBuildModel,
             stage: Stage,
             flakyTestStrategy: FlakyTestStrategy,
         ): OsAwareBaseGradleBuildType =
-            SmokeTests(model, stage, JvmCategory.SANTA_TRACKER_SMOKE_TEST_VERSION, name, "santaTrackerSmokeTest", 4, flakyTestStrategy)
+            SmokeTests(model, stage, JvmCategory.ANDROID_PROJECT_SMOKE_TEST_VERSION, name, "androidProjectSmokeTest", 4, flakyTestStrategy)
     },
-    ConfigCacheSantaTrackerSmokeTests {
+    ConfigCacheAndroidProjectSmokeTests {
         override fun create(
             model: CIBuildModel,
             stage: Stage,
@@ -694,9 +703,9 @@ enum class SpecificBuild {
             SmokeTests(
                 model,
                 stage,
-                JvmCategory.SANTA_TRACKER_SMOKE_TEST_VERSION,
+                JvmCategory.ANDROID_PROJECT_SMOKE_TEST_VERSION,
                 name,
-                "configCacheSantaTrackerSmokeTest",
+                "configCacheAndroidProjectSmokeTest",
                 4,
                 flakyTestStrategy,
             )

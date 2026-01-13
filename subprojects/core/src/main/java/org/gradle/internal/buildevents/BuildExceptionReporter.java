@@ -22,6 +22,8 @@ import org.gradle.api.internal.DocumentationRegistry;
 import org.gradle.api.logging.LogLevel;
 import org.gradle.api.logging.configuration.LoggingConfiguration;
 import org.gradle.api.logging.configuration.ShowStacktrace;
+import org.gradle.api.problems.ProblemGroup;
+import org.gradle.api.problems.internal.GradleCoreProblemGroup;
 import org.gradle.api.problems.internal.InternalProblem;
 import org.gradle.initialization.BuildClientMetaData;
 import org.gradle.internal.enterprise.core.GradleEnterprisePluginManager;
@@ -405,7 +407,14 @@ public class BuildExceptionReporter implements Action<Throwable> {
 
         Collection<InternalProblem> all = failure.getProblems();
         for (InternalProblem problem : all) {
-            resolutions.addAll(problem.getSolutions());
+            // TODO (donat) integrate type validation failure rendering with problems-rendering and get rid of the special-casing here
+            ProblemGroup group = problem.getDefinition().getId().getGroup();
+            if (!GradleCoreProblemGroup.validation().type().equals(group) && !GradleCoreProblemGroup.validation().property().equals(group)) {
+                resolutions.addAll(problem.getSolutions());
+                if (problem.getDefinition().getDocumentationLink() != null) {
+                    resolutions.add("For more information, see " + problem.getDefinition().getDocumentationLink().getUrl());
+                }
+            }
         }
 
         for (Failure cause : failure.getCauses()) {
@@ -416,7 +425,7 @@ public class BuildExceptionReporter implements Action<Throwable> {
     }
 
     private void addBuildScanMessage(ContextImpl context) {
-        context.appendResolution(output -> runWithOption(output, LONG_OPTION, " to generate a Build Scan (powered by Develocity)."));
+        context.appendResolution(output -> runWithOption(output, LONG_OPTION, " to get full insights from a Build Scan (powered by Develocity)."));
     }
 
     private boolean isGradleEnterprisePluginApplied() {

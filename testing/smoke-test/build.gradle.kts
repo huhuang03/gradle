@@ -5,9 +5,11 @@ import gradlebuild.basics.flakyTestStrategy
 import gradlebuild.integrationtests.addDependenciesAndConfigurations
 import gradlebuild.integrationtests.tasks.SmokeTest
 import gradlebuild.performance.generator.tasks.RemoteProject
+import gradlebuild.integrationtests.androidhomewarmup.SdkVersion
 
 plugins {
     id("gradlebuild.internal.java")
+    id("gradlebuild.android-home-warmup")
 }
 
 val smokeTestSourceSet = sourceSets.create("smokeTest") {
@@ -59,20 +61,30 @@ dependencies {
     smokeTestDistributionRuntimeOnly(projects.distributionsFull)
 }
 
+androidHomeWarmup {
+    rootProjectDir = project.layout.projectDirectory.dir("../..")
+    sdkVersions.set(
+        listOf(
+            // Build-tools 35.0.0 (used by AGP < 9.0)
+            SdkVersion(compileSdk = 36, buildTools = "35.0.0", agpVersion = "8.13.1"),
+
+            // Build-tools 36.0.0 (used by AGP >= 9.0)
+            SdkVersion(compileSdk = 36, buildTools = "36.0.0", agpVersion = "9.0.0-beta02"),
+        ),
+    )
+}
+
 tasks {
 
     /**
-     * Santa Tracker git URI.
+     * Android project git URI and commit.
+     * Configured via gradle property: androidSmokeTestProjectRef=https://github.com/gradle/nowinandroid.git#<commitId>
      *
-     * Note that you can change it to `file:///path/to/your/santa-tracker-clone/.git`
-     * if you need to iterate quickly on changes to Santa Tracker.
+     * Note that you can change it to `file:///path/to/your/nowinandroid-clone/.git#<commitId>`
+     * if you need to iterate quickly on changes to it.
      */
-    val santaGitUri = "https://github.com/gradle/santa-tracker-android.git"
-
-    val santaTracker by registering(RemoteProject::class) {
-        remoteUri = santaGitUri
-        // Pinned from branch main
-        ref = "3f5f79b06da263670c77a734ec2db6220dcf311c"
+    val androidProject by registering(RemoteProject::class) {
+        setRemoteUriAndRefFromGradleProperty("androidSmokeTestProjectRef")
     }
 
     val gradleBuildCurrent by registering(RemoteProject::class) {
@@ -80,7 +92,7 @@ tasks {
         ref = buildCommitId
     }
 
-    val remoteProjects = arrayOf(santaTracker, gradleBuildCurrent)
+    val remoteProjects = arrayOf(androidProject, gradleBuildCurrent)
 
     if (BuildEnvironment.isCiServer) {
         remoteProjects.forEach { remoteProject ->
@@ -124,17 +136,17 @@ tasks {
 
     val gradleBuildTestPattern = "org.gradle.smoketests.GradleBuild*SmokeTest"
 
-    val santaTrackerTestPattern = "org.gradle.smoketests.AndroidSantaTracker*SmokeTest"
+    val androidProjectTestPattern = "org.gradle.smoketests.AndroidProject*SmokeTest"
 
     register<SmokeTest>("smokeTest") {
         description = "Runs Smoke tests"
-        configureForSmokeTest(excludes = listOf(gradleBuildTestPattern, santaTrackerTestPattern))
+        configureForSmokeTest(excludes = listOf(gradleBuildTestPattern, androidProjectTestPattern))
     }
 
     register<SmokeTest>("configCacheSmokeTest") {
         description = "Runs Smoke tests with the configuration cache"
         systemProperty("org.gradle.integtest.executer", "configCache")
-        configureForSmokeTest(excludes = listOf(gradleBuildTestPattern, santaTrackerTestPattern))
+        configureForSmokeTest(excludes = listOf(gradleBuildTestPattern, androidProjectTestPattern))
     }
 
     register<SmokeTest>("gradleBuildSmokeTest") {
@@ -150,18 +162,22 @@ tasks {
         }, includes = listOf(gradleBuildTestPattern))
     }
 
-    register<SmokeTest>("santaTrackerSmokeTest") {
-        description = "Runs Santa Tracker Smoke tests"
-        configureForSmokeTest(santaTracker, includes = listOf(santaTrackerTestPattern))
+    register<SmokeTest>("androidProjectSmokeTest") {
+        description = "Runs Android project Smoke tests"
+        configureForSmokeTest(androidProject, includes = listOf(androidProjectTestPattern))
         maxParallelForks = 1 // those tests are pretty expensive, we shouldn't execute them concurrently
+
+        dependsOn("androidHomeWarmup")
     }
 
-    register<SmokeTest>("configCacheSantaTrackerSmokeTest") {
-        description = "Runs Santa Tracker Smoke tests with the configuration cache"
-        configureForSmokeTest(santaTracker, includes = listOf(santaTrackerTestPattern))
+    register<SmokeTest>("configCacheAndroidProjectSmokeTest") {
+        description = "Runs Android project Smoke tests with the configuration cache"
+        configureForSmokeTest(androidProject, includes = listOf(androidProjectTestPattern))
         maxParallelForks = 1 // those tests are pretty expensive, we shouldn't execute them concurrently
         jvmArgs("-Xmx700m")
         systemProperty("org.gradle.integtest.executer", "configCache")
+
+        dependsOn("androidHomeWarmup")
     }
 }
 
